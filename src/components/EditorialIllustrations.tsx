@@ -18,6 +18,7 @@ export type EditorialIllustrationVariant =
   | 'enseignes-signaletique'
   | 'packaging-coffrets'
   | 'creations-evenementielles'
+  | 'photographie-videographie'
   | 'signaletique-plv'
   | 'wedding-event';
 
@@ -47,6 +48,7 @@ const META_LABELS: Record<EditorialIllustrationVariant, { code: string; caption:
   'enseignes-signaletique': { code: 'TECH · 09', caption: 'Enseignes & signalétique' },
   'packaging-coffrets': { code: 'TECH · 10', caption: 'Packaging & coffrets cadeaux' },
   'creations-evenementielles': { code: 'TECH · 11', caption: 'Créations événementielles' },
+  'photographie-videographie': { code: 'SERVICE · 12', caption: 'Photographie & Vidéographie' },
   'signaletique-plv': { code: 'PLV', caption: 'Présentoirs & signalétique' },
   'wedding-event': { code: 'EVENT', caption: 'Papeterie fine & scénographie' },
 };
@@ -477,6 +479,41 @@ function renderArtwork(variant: EditorialIllustrationVariant) {
           <line x1="268" y1="194" x2="294" y2="194" strokeWidth="1.2" opacity="0.45" />
           {/* Laser-cut wooden table place card */}
           <polygon points="236,244 334,244 322,226 248,226" strokeWidth="1.6" />
+        </g>
+      );
+
+    case 'photographie-videographie':
+      return (
+        <g stroke="currentColor" fill="none" strokeLinecap="round" strokeLinejoin="round">
+          {/* Viewfinder corner framing marks */}
+          <path d="M56 56 L74 56 M56 56 L56 74" strokeWidth="1.3" opacity="0.55" />
+          <path d="M344 56 L326 56 M344 56 L344 74" strokeWidth="1.3" opacity="0.55" />
+          <path d="M56 246 L74 246 M56 246 L56 228" strokeWidth="1.3" opacity="0.55" />
+          <path d="M344 246 L326 246 M344 246 L344 228" strokeWidth="1.3" opacity="0.55" />
+          {/* Hybrid photo & video studio camera body */}
+          <rect x="78" y="102" width="174" height="114" rx="8" strokeWidth="1.9" />
+          <path d="M126 102 L140 80 L194 80 L208 102" strokeWidth="1.8" />
+          <rect x="94" y="90" width="22" height="12" rx="2" strokeWidth="1.5" />
+          {/* Tally recording dot */}
+          <circle cx="232" cy="120" r="4" fill="currentColor" />
+          {/* Precision optical lens & aperture blades */}
+          <circle cx="165" cy="159" r="38" strokeWidth="1.9" />
+          <circle cx="165" cy="159" r="27" strokeWidth="1.4" opacity="0.7" />
+          <circle cx="165" cy="159" r="12" strokeWidth="1.3" />
+          <line x1="146" y1="140" x2="157" y2="151" strokeWidth="1.1" opacity="0.55" />
+          <line x1="184" y1="140" x2="173" y2="151" strokeWidth="1.1" opacity="0.55" />
+          <line x1="146" y1="178" x2="157" y2="167" strokeWidth="1.1" opacity="0.55" />
+          <line x1="184" y1="178" x2="173" y2="167" strokeWidth="1.1" opacity="0.55" />
+          {/* Studio cinema matte box / light stand right */}
+          <polygon points="280,78 330,66 330,142 280,130" strokeWidth="1.7" />
+          <line x1="305" y1="136" x2="305" y2="232" strokeWidth="1.7" />
+          <line x1="305" y1="204" x2="285" y2="238" strokeWidth="1.5" />
+          <line x1="305" y1="204" x2="325" y2="238" strokeWidth="1.5" />
+          {/* Editing timeline & playback track below */}
+          <line x1="78" y1="234" x2="258" y2="234" strokeWidth="1.3" opacity="0.6" />
+          <rect x="92" y="228" width="48" height="12" rx="2" strokeWidth="1.3" />
+          <rect x="148" y="228" width="74" height="12" rx="2" strokeWidth="1.3" />
+          <line x1="172" y1="221" x2="172" y2="246" strokeWidth="1.6" />
         </g>
       );
   }

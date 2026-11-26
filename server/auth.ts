@@ -48,6 +48,19 @@ export function hashPassword(password: string): string {
 }
 
 export function verifyPassword(password: string, storedHash: string): boolean {
+  if (storedHash.startsWith('pbkdf2$sha256$')) {
+    const parts = storedHash.split('$');
+    if (parts.length !== 5) return false;
+    const iterations = Number(parts[2]);
+    const saltHex = parts[3];
+    const originalHex = parts[4];
+    if (!iterations || !saltHex || !originalHex) return false;
+    const original = Buffer.from(originalHex, 'hex');
+    const derived = crypto.pbkdf2Sync(password, Buffer.from(saltHex, 'hex'), iterations, original.length, 'sha256');
+    if (derived.length !== original.length) return false;
+    return crypto.timingSafeEqual(derived, original);
+  }
+
   const parts = storedHash.split(':');
   if (parts.length !== 2) return false;
   const [salt, originalHex] = parts;

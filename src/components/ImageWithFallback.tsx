@@ -3,6 +3,7 @@ import {
   EditorialIllustration,
   type EditorialIllustrationVariant,
 } from './EditorialIllustrations.tsx';
+import { useTheme } from '../context/ThemeContext.tsx';
 
 interface ImageWithFallbackProps {
   src?: string;
@@ -18,26 +19,28 @@ interface ImageWithFallbackProps {
 /**
  * Displays real uploaded product/atelier photography in full fidelity when available.
  * When no real photo is provided (or if loading fails), displays crisp monochrome
- * black-and-white editorial line-art matching the surface tone.
+ * black-and-white editorial line-art matching the active Light/Dark theme tone.
  */
 export function ImageWithFallback({
   src,
   fallbackSrc,
   editorialVariant = 'studio-craft',
-  tone = 'dark',
+  tone,
   alt,
   className = '',
   imgClassName = '',
   aspectClass = 'aspect-[4/3]',
 }: ImageWithFallbackProps) {
+  const { isDark } = useTheme();
   const [failed, setFailed] = useState(false);
+  const resolvedTone = tone ?? (isDark ? 'dark' : 'light');
   const hasRealPhoto = Boolean(src && src.trim().length > 0 && !failed);
 
   if (hasRealPhoto && src) {
     return (
       <div
         className={`relative overflow-hidden ${
-          tone === 'dark' ? 'bg-[#052E29]' : 'bg-[#FAF8F5]'
+          resolvedTone === 'dark' ? 'bg-[#052E29]' : 'bg-[#FAF8F5]'
         } ${aspectClass} ${className}`}
       >
         <img
@@ -58,7 +61,7 @@ export function ImageWithFallback({
     return (
       <EditorialIllustration
         variant={editorialVariant}
-        tone={tone}
+        tone={resolvedTone}
         aspectClass={aspectClass}
         className={className}
         label={alt}
@@ -69,7 +72,7 @@ export function ImageWithFallback({
   return (
     <div
       className={`relative overflow-hidden ${
-        tone === 'dark' ? 'bg-[#052E29]' : 'bg-[#FAF8F5]'
+        resolvedTone === 'dark' ? 'bg-[#052E29]' : 'bg-[#FAF8F5]'
       } ${aspectClass} ${className}`}
     >
       {fallbackSrc && (

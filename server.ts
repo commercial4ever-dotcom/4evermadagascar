@@ -45,6 +45,7 @@ import {
   deleteRealisation,
   getMediaAssetById,
   getProductById,
+  getProductStats,
   getQuoteById,
   getSiteSettings,
   initializeStore,
@@ -57,6 +58,7 @@ import {
   listQuotes,
   listRealisations,
   makeId,
+  queryProductsAdmin,
   replaceCategories,
   saveSiteSettings,
   updateContact,
@@ -73,6 +75,7 @@ import type {
   ContactStatus,
   MediaFolder,
   ProductItem,
+  ProductSortOption,
   QuoteProductLine,
   QuoteRequest,
   QuoteStatus,
@@ -818,19 +821,31 @@ app.get(
   const user = req.adminUser!;
   const isSuperAdmin = user.role === 'SUPER_ADMIN';
 
-  const [categories, poles, products, realisations, mediaAssets, quotes, contacts, settings, auditLogs, users] =
-    await Promise.all([
-      listCategories(),
-      listPoles(),
-      listProducts(false),
-      listRealisations(false),
-      listMediaAssets(),
-      listQuotes(),
-      listContacts(),
-      getSiteSettings(),
-      isSuperAdmin ? listAuditLogs(120) : Promise.resolve([]),
-      isSuperAdmin ? listPublicAdminUsers() : Promise.resolve([]),
-    ]);
+  const [
+    categories,
+    poles,
+    products,
+    productStats,
+    realisations,
+    mediaAssets,
+    quotes,
+    contacts,
+    settings,
+    auditLogs,
+    users,
+  ] = await Promise.all([
+    listCategories(),
+    listPoles(),
+    listProducts(false),
+    getProductStats(),
+    listRealisations(false),
+    listMediaAssets(),
+    listQuotes(),
+    listContacts(),
+    getSiteSettings(),
+    isSuperAdmin ? listAuditLogs(120) : Promise.resolve([]),
+    isSuperAdmin ? listPublicAdminUsers() : Promise.resolve([]),
+  ]);
 
   res.json({
     user: {
@@ -846,6 +861,7 @@ app.get(
     realisationCategories: OFFICIAL_REALISATION_CATEGORIES,
     poles,
     products,
+    productStats,
     realisations,
     mediaAssets,
     quotes: quotes.map((q) => ({ ...q, attachmentKey: undefined })),
@@ -1618,7 +1634,61 @@ app.post(
   }),
 );
 
-// ---------- PRODUCTS CRUD ----------
+// ---------- PRODUCTS CRUD & PAGINATED ADMIN QUERY ----------
+
+app.get(
+  '/api/admin/products',
+  requireAuth,
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const rawPage = Number(req.query.page || 1);
+    const rawPageSize = Number(req.query.pageSize || 25);
+    const pageSize: 25 | 50 | 100 =
+      rawPageSize === 50 ? 50 : rawPageSize === 100 ? 100 : 25;
+
+    const publishedParam = String(req.query.published || 'all');
+    const published =
+      publishedParam === 'published' || publishedParam === 'draft' ? publishedParam : 'all';
+
+    const verificationParam = String(req.query.verification || 'all');
+    const verification =
+      verificationParam === 'needs_verification' || verificationParam === 'verified'
+        ? verificationParam
+        : 'all';
+
+    const photoParam = String(req.query.photo || 'all');
+    const photo =
+      photoParam === 'with_photo' || photoParam === 'without_photo' ? photoParam : 'all';
+
+    const sortParam = String(req.query.sort || 'created_desc');
+    const allowedSorts = new Set<ProductSortOption>([
+      'created_desc',
+      'created_asc',
+      'name_asc',
+      'name_desc',
+      'code_asc',
+      'code_desc',
+    ]);
+    const sort: ProductSortOption = allowedSorts.has(sortParam as ProductSortOption)
+      ? (sortParam as ProductSortOption)
+      : 'created_desc';
+
+    const result = await queryProductsAdmin({
+      page: Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1,
+      pageSize,
+      poleId: typeof req.query.poleId === 'string' ? req.query.poleId : 'all',
+      category: typeof req.query.category === 'string' ? req.query.category : 'all',
+      subcategory: typeof req.query.subcategory === 'string' ? req.query.subcategory : 'all',
+      q: typeof req.query.q === 'string' ? req.query.q : '',
+      published,
+      verification,
+      photo,
+      sort,
+    });
+
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(result);
+  }),
+);
 
 app.post(
   '/api/admin/products',

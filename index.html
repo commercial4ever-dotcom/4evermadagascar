@@ -45,8 +45,22 @@
         }
       }
     </script>
+    <script>
+      (function () {
+        try {
+          if (!location.pathname.startsWith('/admin')) {
+            var saved = localStorage.getItem('4ever-public-theme');
+            if (saved !== 'light') {
+              document.documentElement.classList.add('dark');
+            }
+          }
+        } catch (e) {
+          document.documentElement.classList.add('dark');
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-white text-[#1A1A1A] antialiased selection:bg-[#ED6F2C]/20 selection:text-[#073D37]">
+  <body class="bg-[#F7F5F0] text-[#102825] dark:bg-[#073D37] dark:text-[#E4DDD2] antialiased selection:bg-[#ED6F2C]/25 selection:text-[#073D37] dark:selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

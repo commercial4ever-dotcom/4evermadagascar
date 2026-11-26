@@ -56,6 +56,45 @@ export interface ProductItem {
   updatedAt: string;
 }
 
+export type ProductSortOption =
+  | 'created_desc'
+  | 'created_asc'
+  | 'name_asc'
+  | 'name_desc'
+  | 'code_asc'
+  | 'code_desc';
+
+export interface AdminProductsStats {
+  total: number;
+  published: number;
+  draft: number;
+  needsVerification: number;
+  withoutPhoto: number;
+}
+
+export interface AdminProductsQueryParams {
+  page?: number;
+  pageSize?: 25 | 50 | 100;
+  poleId?: string;
+  category?: string;
+  subcategory?: string;
+  q?: string;
+  published?: 'all' | 'published' | 'draft';
+  verification?: 'all' | 'needs_verification' | 'verified';
+  photo?: 'all' | 'with_photo' | 'without_photo';
+  sort?: ProductSortOption;
+}
+
+export interface AdminProductsQueryResult {
+  items: ProductItem[];
+  totalFiltered: number;
+  page: number;
+  pageSize: 25 | 50 | 100;
+  totalPages: number;
+  stats: AdminProductsStats;
+  subcategoriesByCategory: Record<string, string[]>;
+}
+
 export interface RealisationItem {
   id: string;
   title: string;
@@ -168,6 +207,9 @@ export interface PageContent {
   aboutAtelierImageUrl: string;
   aboutPartnersNote: string;
   serviceImages: Record<string, string>;
+  showcaseImages?: string[];
+  metrics?: Array<{ value: number; prefix?: string; suffix?: string; label: string }>;
+  testimonials?: Array<{ quote: string; author: string; role: string; company?: string }>;
 }
 
 export interface SiteSettings {
@@ -657,5 +699,25 @@ export const SERVICES_LIST: ServiceDefinition[] = [
       'Conférences, lancements, salons ou célébrations d’entreprise : nous orchestrons la fabrication de l’ensemble des supports matériels pour un événement homogène.',
     materialsAndTechniques: ['Stands et photobooths', 'Badges, tours de cou et welcome packs', 'Trophées et signalétique temporaire', 'Décoration thématique'],
     examples: ['Kits participants pour séminaires', 'Habillage de stands et scènes', 'Trophées et cadeaux invités'],
+  },
+  {
+    id: 'photographie-videographie',
+    number: '12',
+    title: 'Photographie & Vidéographie',
+    shortSummary: 'Packshots produits, portraits corporate, couverture événementielle, vidéos promo et montage.',
+    description:
+      'Service transversal du studio 4EVER, ce pôle réunit nos prestations photographiques et vidéo pour valoriser vos produits, vos équipes, vos événements et votre communication sur tous vos supports.',
+    materialsAndTechniques: [
+      'Photographie de produits et packshots',
+      'Couverture photo et vidéo événementielle',
+      'Création de contenus photo et vidéo pour les réseaux sociaux',
+      'Retouche photographique et montage vidéo',
+    ],
+    examples: [
+      'Photographie corporate et portraits professionnels',
+      'Photographie publicitaire et commerciale',
+      'Vidéos promotionnelles et institutionnelles',
+      'Présentations vidéo de produits',
+    ],
   },
 ];

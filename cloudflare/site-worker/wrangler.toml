@@ -1,0 +1,29 @@
+# Configuration Wrangler dédiée au site complet 4EVER Madagascar sur Cloudflare Workers Free.
+# SÉPARÉE de 4EVER CMP et de cloudflare/d1-bridge-worker (forever-d1-bridge).
+# IMPORTANT : ne jamais écrire de secrets (SESSION_SECRET, RESEND_API_KEY, etc.) dans ce fichier.
+
+name = "forever-madagascar-site"
+main = "worker.ts"
+compatibility_date = "2025-05-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Sert le build React + Vite (dist/) directement depuis le réseau edge Cloudflare (gratuit)
+# et gère le fallback SPA pour les routes publiques et /admin sans passer par Express.
+[assets]
+directory = "../../dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/sitemap.xml", "/robots.txt"]
+
+# Binding natif vers votre base Cloudflare D1 EXISTANTE (ne pas créer de 2e base).
+[[d1_databases]]
+binding = "DB"
+database_name = "forever-madagascar-db"
+database_id = "REMPLACER_PAR_UUID_DE_forever-madagascar-db"
+
+[vars]
+NODE_ENV = "production"
+QUOTE_RECIPIENT_EMAIL = "commercial4ever@gmail.com"
+# Optionnel : décommentez si vous attachez un domaine personnalisé
+# APP_URL = "https://votre-domaine.mg"
+# EMAIL_FROM = "4EVER Madagascar <noreply@votre-domaine.mg>"

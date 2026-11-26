@@ -56,6 +56,45 @@ export interface ProductItem {
   updatedAt: string;
 }
 
+export type ProductSortOption =
+  | 'created_desc'
+  | 'created_asc'
+  | 'name_asc'
+  | 'name_desc'
+  | 'code_asc'
+  | 'code_desc';
+
+export interface AdminProductsStats {
+  total: number;
+  published: number;
+  draft: number;
+  needsVerification: number;
+  withoutPhoto: number;
+}
+
+export interface AdminProductsQueryParams {
+  page?: number;
+  pageSize?: 25 | 50 | 100;
+  poleId?: string;
+  category?: string;
+  subcategory?: string;
+  q?: string;
+  published?: 'all' | 'published' | 'draft';
+  verification?: 'all' | 'needs_verification' | 'verified';
+  photo?: 'all' | 'with_photo' | 'without_photo';
+  sort?: ProductSortOption;
+}
+
+export interface AdminProductsQueryResult {
+  items: ProductItem[];
+  totalFiltered: number;
+  page: number;
+  pageSize: 25 | 50 | 100;
+  totalPages: number;
+  stats: AdminProductsStats;
+  subcategoriesByCategory: Record<string, string[]>;
+}
+
 export interface RealisationItem {
   id: string;
   title: string;

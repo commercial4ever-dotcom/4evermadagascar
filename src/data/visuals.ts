@@ -47,10 +47,11 @@ export const SERVICE_DEFAULT_IMAGES: Record<string, string> = {
   'enseignes-signaletique': illusSignaletiquePlv,
   'packaging-coffrets': illusPolePapeterie,
   'creations-evenementielles': illusWeddingEvent,
+  'photographie-videographie': illusStudioCraft,
 };
 
 /**
- * Monochrome B&W editorial line-art variant mapping for poles, studio stories, and all 11 techniques.
+ * Monochrome B&W editorial line-art variant mapping for poles, studio stories, and all 12 techniques & services.
  */
 export const VISUAL_KEY_TO_ILLUSTRATION: Record<
   keyof typeof STUDIO_VISUALS,
@@ -89,4 +90,5 @@ export const SERVICE_ILLUSTRATIONS: Record<string, EditorialIllustrationVariant>
   'enseignes-signaletique': 'enseignes-signaletique',
   'packaging-coffrets': 'packaging-coffrets',
   'creations-evenementielles': 'creations-evenementielles',
+  'photographie-videographie': 'photographie-videographie',
 };

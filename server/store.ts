@@ -4,6 +4,9 @@ import crypto from 'node:crypto';
 import { DATA_DIR, dbAll, dbGet, dbRun, ensureDatabaseInitialized, isProductionMode } from './db.ts';
 import { PDF_LOCAL_PATH, ensureLocalStorageDirs, getStorageDriver } from './r2.ts';
 import type {
+  AdminProductsQueryParams,
+  AdminProductsQueryResult,
+  AdminProductsStats,
   AdminRole,
   AdminUserRecord,
   AuditLogRecord,
@@ -16,6 +19,7 @@ import type {
   MediaKind,
   PoleConfigItem,
   ProductItem,
+  ProductSortOption,
   QuoteProductLine,
   QuoteRequest,
   QuoteStatus,
@@ -556,6 +560,193 @@ export async function listProducts(onlyPublished = false): Promise<ProductItem[]
   return rows.map(mapProductRow);
 }
 
+export async function getProductStats(): Promise<AdminProductsStats> {
+  await initializeStore();
+  const row = await dbGet<{
+    total: number;
+    published: number;
+    draft: number;
+    needs_verification: number;
+    without_photo: number;
+  }>(
+    `SELECT
+       COUNT(*) AS total,
+       COALESCE(SUM(CASE WHEN published = 1 THEN 1 ELSE 0 END), 0) AS published,
+       COALESCE(SUM(CASE WHEN published = 0 THEN 1 ELSE 0 END), 0) AS draft,
+       COALESCE(SUM(CASE WHEN needs_verification = 1 THEN 1 ELSE 0 END), 0) AS needs_verification,
+       COALESCE(SUM(CASE WHEN TRIM(COALESCE(image_url, '')) = '' THEN 1 ELSE 0 END), 0) AS without_photo
+     FROM products`,
+  );
+  return {
+    total: Number(row?.total ?? 0),
+    published: Number(row?.published ?? 0),
+    draft: Number(row?.draft ?? 0),
+    needsVerification: Number(row?.needs_verification ?? 0),
+    withoutPhoto: Number(row?.without_photo ?? 0),
+  };
+}
+
+function resolveSortOrderSql(sort?: ProductSortOption): string {
+  switch (sort) {
+    case 'code_asc':
+      return 'ORDER BY code COLLATE NOCASE ASC, name COLLATE NOCASE ASC';
+    case 'code_desc':
+      return 'ORDER BY code COLLATE NOCASE DESC, name COLLATE NOCASE DESC';
+    case 'name_asc':
+      return 'ORDER BY name COLLATE NOCASE ASC, code COLLATE NOCASE ASC';
+    case 'name_desc':
+      return 'ORDER BY name COLLATE NOCASE DESC, code COLLATE NOCASE DESC';
+    case 'created_asc':
+      return 'ORDER BY created_at ASC, code COLLATE NOCASE ASC';
+    case 'created_desc':
+    default:
+      return 'ORDER BY created_at DESC, code COLLATE NOCASE ASC';
+  }
+}
+
+export async function queryProductsAdmin(
+  params: AdminProductsQueryParams = {},
+): Promise<AdminProductsQueryResult> {
+  await initializeStore();
+
+  const pageSize: 25 | 50 | 100 =
+    params.pageSize === 50 ? 50 : params.pageSize === 100 ? 100 : 25;
+  const requestedPage =
+    typeof params.page === 'number' && Number.isFinite(params.page) && params.page >= 1
+      ? Math.floor(params.page)
+      : 1;
+
+  const [stats, categories, poles, productSubRows] = await Promise.all([
+    getProductStats(),
+    listCategories(),
+    listPoles(),
+    dbAll<{ category: string; subcategory: string }>(
+      "SELECT DISTINCT category, subcategory FROM products WHERE TRIM(COALESCE(subcategory, '')) != '' ORDER BY subcategory COLLATE NOCASE ASC",
+    ),
+  ]);
+
+  const subcategoriesByCategory: Record<string, string[]> = {};
+  for (const cat of categories) {
+    subcategoriesByCategory[cat.name] = Array.isArray(cat.subcategories)
+      ? [...cat.subcategories]
+      : [];
+  }
+  for (const row of productSubRows) {
+    const catName = (row.category || '').trim();
+    const subName = (row.subcategory || '').trim();
+    if (!catName || !subName) continue;
+    if (!subcategoriesByCategory[catName]) {
+      subcategoriesByCategory[catName] = [];
+    }
+    if (!subcategoriesByCategory[catName].includes(subName)) {
+      subcategoriesByCategory[catName].push(subName);
+    }
+  }
+
+  const whereClauses: string[] = [];
+  const whereParams: unknown[] = [];
+
+  const poleId = (params.poleId || '').trim();
+  if (poleId && poleId !== 'all') {
+    const targetPole = poles.find((p) => p.id === poleId);
+    const poleCategoryNames = new Set<string>();
+    for (const cat of categories) {
+      if (cat.poleId) {
+        if (cat.poleId === poleId) {
+          poleCategoryNames.add(cat.name);
+        }
+      } else if (targetPole?.catalogueCategories.includes(cat.name)) {
+        poleCategoryNames.add(cat.name);
+      }
+    }
+    for (const catName of targetPole?.catalogueCategories || []) {
+      const registeredCat = categories.find((c) => c.name === catName);
+      if (!registeredCat || !registeredCat.poleId || registeredCat.poleId === poleId) {
+        poleCategoryNames.add(catName);
+      }
+    }
+
+    const catList = Array.from(poleCategoryNames);
+    if (catList.length === 0) {
+      return {
+        items: [],
+        totalFiltered: 0,
+        page: 1,
+        pageSize,
+        totalPages: 1,
+        stats,
+        subcategoriesByCategory,
+      };
+    }
+    whereClauses.push(`category IN (${catList.map(() => '?').join(', ')})`);
+    whereParams.push(...catList);
+  }
+
+  const category = (params.category || '').trim();
+  if (category && category !== 'all') {
+    whereClauses.push('category = ?');
+    whereParams.push(category);
+  }
+
+  const subcategory = (params.subcategory || '').trim();
+  if (subcategory && subcategory !== 'all') {
+    whereClauses.push('subcategory = ?');
+    whereParams.push(subcategory);
+  }
+
+  const rawQ = (params.q || '').trim().toLowerCase();
+  if (rawQ) {
+    const escaped = rawQ.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+    const pattern = `%${escaped}%`;
+    whereClauses.push("(LOWER(code) LIKE ? ESCAPE '\\' OR LOWER(name) LIKE ? ESCAPE '\\')");
+    whereParams.push(pattern, pattern);
+  }
+
+  if (params.published === 'published') {
+    whereClauses.push('published = 1');
+  } else if (params.published === 'draft') {
+    whereClauses.push('published = 0');
+  }
+
+  if (params.verification === 'needs_verification') {
+    whereClauses.push('needs_verification = 1');
+  } else if (params.verification === 'verified') {
+    whereClauses.push('needs_verification = 0');
+  }
+
+  if (params.photo === 'with_photo') {
+    whereClauses.push("TRIM(COALESCE(image_url, '')) != ''");
+  } else if (params.photo === 'without_photo') {
+    whereClauses.push("TRIM(COALESCE(image_url, '')) = ''");
+  }
+
+  const whereSql = whereClauses.length > 0 ? `WHERE ${whereClauses.join(' AND ')}` : '';
+  const countRow = await dbGet<{ total: number }>(
+    `SELECT COUNT(*) AS total FROM products ${whereSql}`,
+    whereParams,
+  );
+  const totalFiltered = Number(countRow?.total ?? 0);
+  const totalPages = Math.max(1, Math.ceil(totalFiltered / pageSize));
+  const safePage = Math.min(requestedPage, totalPages);
+  const offset = (safePage - 1) * pageSize;
+
+  const orderSql = resolveSortOrderSql(params.sort);
+  const rows = await dbAll<Record<string, unknown>>(
+    `SELECT * FROM products ${whereSql} ${orderSql} LIMIT ? OFFSET ?`,
+    [...whereParams, pageSize, offset],
+  );
+
+  return {
+    items: rows.map(mapProductRow),
+    totalFiltered,
+    page: safePage,
+    pageSize,
+    totalPages,
+    stats,
+    subcategoriesByCategory,
+  };
+}
+
 export async function getProductById(id: string): Promise<ProductItem | null> {
   await initializeStore();
   const row = await dbGet<Record<string, unknown>>('SELECT * FROM products WHERE id = ?', [id]);
@@ -599,10 +790,10 @@ export async function createProduct(payload: Partial<ProductItem>): Promise<Prod
         ? Math.floor(Number(payload.minOrderQty))
         : null,
     showPrice,
-    published: payload.published ?? true,
-    featured: payload.featured ?? false,
-    isDemo: payload.isDemo ?? false,
-    needsVerification: payload.needsVerification ?? false,
+    published: payload.published !== undefined ? Boolean(payload.published) : false,
+    featured: payload.featured !== undefined ? Boolean(payload.featured) : false,
+    isDemo: payload.isDemo !== undefined ? Boolean(payload.isDemo) : false,
+    needsVerification: payload.needsVerification !== undefined ? Boolean(payload.needsVerification) : false,
     verificationNote: (payload.verificationNote || '').trim(),
     createdAt: now,
     updatedAt: now,
@@ -677,15 +868,42 @@ export async function updateProduct(id: string, patch: Partial<ProductItem>): Pr
         : (patch.priceLabel || 'Prix sur devis').trim() || 'Prix sur devis';
   }
 
+  const minOrderQty =
+    patch.minOrderQty !== undefined
+      ? patch.minOrderQty !== null && Number(patch.minOrderQty) > 0
+        ? Math.floor(Number(patch.minOrderQty))
+        : null
+      : existing.minOrderQty ?? null;
+
   const updated: ProductItem = {
-    ...existing,
-    ...patch,
     id: existing.id,
+    code: patch.code !== undefined ? patch.code.trim() : existing.code,
+    name: patch.name !== undefined ? patch.name.trim() : existing.name,
+    description: patch.description !== undefined ? patch.description.trim() : existing.description,
+    category: patch.category !== undefined ? patch.category.trim() : existing.category,
+    subcategory: patch.subcategory !== undefined ? patch.subcategory.trim() : existing.subcategory,
+    materials: Array.isArray(patch.materials)
+      ? patch.materials.map((s) => String(s).trim()).filter(Boolean)
+      : existing.materials,
+    customizationOptions: Array.isArray(patch.customizationOptions)
+      ? patch.customizationOptions.map((s) => String(s).trim()).filter(Boolean)
+      : existing.customizationOptions,
+    imageUrl: patch.imageUrl !== undefined ? patch.imageUrl.trim() : existing.imageUrl,
+    mediaAssetId: patch.mediaAssetId !== undefined ? patch.mediaAssetId.trim() : existing.mediaAssetId,
     priceLabel,
     priceAmount,
     currency,
     priceUnit,
+    minOrderQty,
     showPrice,
+    published: patch.published !== undefined ? Boolean(patch.published) : existing.published,
+    featured: patch.featured !== undefined ? Boolean(patch.featured) : existing.featured,
+    isDemo: patch.isDemo !== undefined ? Boolean(patch.isDemo) : existing.isDemo,
+    needsVerification:
+      patch.needsVerification !== undefined ? Boolean(patch.needsVerification) : existing.needsVerification,
+    verificationNote:
+      patch.verificationNote !== undefined ? patch.verificationNote.trim() : existing.verificationNote,
+    createdAt: existing.createdAt,
     updatedAt: new Date().toISOString(),
   };
 

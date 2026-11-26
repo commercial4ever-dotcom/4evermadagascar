@@ -1,13 +1,15 @@
 export function LegalPage({ mode }: { mode: 'mentions' | 'privacy' }) {
   return (
-    <div className="bg-[#052E29] py-16 lg:py-24 px-5 sm:px-8 lg:px-10">
-      <div className="max-w-3xl mx-auto bg-[#FBF9F5] rounded-2xl border border-[#E4DDD2]/60 p-8 sm:p-12 space-y-6 shadow-[0_24px_55px_-28px_rgba(0,0,0,0.45)]">
+    <div className="bg-[#F7F5F0] dark:bg-[#073D37] py-16 lg:py-24 px-5 sm:px-8 lg:px-10 transition-colors duration-300">
+      <div className="max-w-3xl mx-auto bg-white dark:bg-[#052E29] rounded-3xl border border-[#073D37]/10 dark:border-white/12 p-8 sm:p-12 space-y-6 shadow-[0_24px_55px_-28px_rgba(4,28,25,0.45)]">
         {mode === 'mentions' ? (
           <>
-            <h1 className="font-display font-bold text-3xl text-[#073D37] tracking-tight">Mentions légales</h1>
-            <div className="space-y-4 text-sm text-[#1A1A1A]/80 leading-relaxed">
+            <h1 className="font-display font-bold text-3xl text-[#073D37] dark:text-white tracking-tight">
+              Mentions légales
+            </h1>
+            <div className="space-y-4 text-sm text-[#102825]/82 dark:text-[#E4DDD2]/82 leading-relaxed">
               <div>
-                <h2 className="font-display font-semibold text-base text-[#073D37]">
+                <h2 className="font-display font-semibold text-base text-[#073D37] dark:text-white">
                   Éditeur du site
                 </h2>
                 <p className="mt-1">
@@ -21,7 +23,7 @@ export function LegalPage({ mode }: { mode: 'mentions' | 'privacy' }) {
                 </p>
               </div>
               <div>
-                <h2 className="font-display font-semibold text-base text-[#073D37]">
+                <h2 className="font-display font-semibold text-base text-[#073D37] dark:text-white">
                   Propriété intellectuelle
                 </h2>
                 <p className="mt-1">
@@ -29,7 +31,7 @@ export function LegalPage({ mode }: { mode: 'mentions' | 'privacy' }) {
                 </p>
               </div>
               <div>
-                <h2 className="font-display font-semibold text-base text-[#073D37]">
+                <h2 className="font-display font-semibold text-base text-[#073D37] dark:text-white">
                   Tarifs et devis
                 </h2>
                 <p className="mt-1">
@@ -40,12 +42,12 @@ export function LegalPage({ mode }: { mode: 'mentions' | 'privacy' }) {
           </>
         ) : (
           <>
-            <h1 className="font-display font-bold text-3xl text-[#073D37]">
+            <h1 className="font-display font-bold text-3xl text-[#073D37] dark:text-white">
               Politique de confidentialité
             </h1>
-            <div className="space-y-4 text-sm text-[#172824]/80 leading-relaxed">
+            <div className="space-y-4 text-sm text-[#102825]/82 dark:text-[#E4DDD2]/82 leading-relaxed">
               <div>
-                <h2 className="font-display font-semibold text-base text-[#073D37]">
+                <h2 className="font-display font-semibold text-base text-[#073D37] dark:text-white">
                   Collecte des données
                 </h2>
                 <p className="mt-1">
@@ -53,7 +55,7 @@ export function LegalPage({ mode }: { mode: 'mentions' | 'privacy' }) {
                 </p>
               </div>
               <div>
-                <h2 className="font-display font-semibold text-base text-[#073D37]">
+                <h2 className="font-display font-semibold text-base text-[#073D37] dark:text-white">
                   Stockage local temporaire
                 </h2>
                 <p className="mt-1">
@@ -61,7 +63,7 @@ export function LegalPage({ mode }: { mode: 'mentions' | 'privacy' }) {
                 </p>
               </div>
               <div>
-                <h2 className="font-display font-semibold text-base text-[#073D37]">
+                <h2 className="font-display font-semibold text-base text-[#073D37] dark:text-white">
                   Services cartographiques Google Maps
                 </h2>
                 <p className="mt-1">
@@ -69,7 +71,7 @@ export function LegalPage({ mode }: { mode: 'mentions' | 'privacy' }) {
                 </p>
               </div>
               <div>
-                <h2 className="font-display font-semibold text-base text-[#073D37]">
+                <h2 className="font-display font-semibold text-base text-[#073D37] dark:text-white">
                   Vos droits
                 </h2>
                 <p className="mt-1">

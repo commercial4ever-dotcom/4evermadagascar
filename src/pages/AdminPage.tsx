@@ -2,14 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle,
   Award,
   CheckCircle2,
   ClipboardList,
   Download,
   Edit3,
-  Eye,
-  EyeOff,
   FileText,
   FolderOpen,
   Image as ImageIcon,
@@ -20,16 +17,15 @@ import {
   MessageSquare,
   Package,
   Plus,
-  Search,
   Settings,
   ShieldCheck,
-  Star,
   Trash2,
   Upload,
 } from 'lucide-react';
 import {
   PRODUCTION_POLES,
   SERVICES_LIST,
+  type AdminProductsStats,
   type AuditLogItem,
   type CategoryItem,
   type ContactMessage,
@@ -45,6 +41,7 @@ import {
   type SiteSettings,
 } from '../types.ts';
 import { MediaPickerModal } from '../components/admin/MediaPickerModal.tsx';
+import { AdminProductsPanel } from '../components/admin/AdminProductsPanel.tsx';
 import { AdminTaxonomyPanel } from '../components/admin/AdminTaxonomyPanel.tsx';
 import { AdminMediaLibraryPanel } from '../components/admin/AdminMediaLibraryPanel.tsx';
 import { AdminSecurityPanel } from '../components/admin/AdminSecurityPanel.tsx';
@@ -59,6 +56,7 @@ interface AdminDataPayload {
   realisationCategories: string[];
   poles: PoleConfigItem[];
   products: ProductItem[];
+  productStats?: AdminProductsStats;
   realisations: RealisationItem[];
   mediaAssets: MediaAssetItem[];
   quotes: QuoteRequest[];
@@ -125,30 +123,8 @@ export function AdminPage({ onPublicDataChanged }: AdminPageProps) {
     onSelect: () => {},
   });
 
-  // Product editor state
-  const [editingProdId, setEditingProdId] = useState<string | null>(null);
-  const [prodCode, setProdCode] = useState('');
-  const [prodName, setProdName] = useState('');
-  const [prodCategory, setProdCategory] = useState('Bureau et papeterie');
-  const [prodSubcategory, setProdSubcategory] = useState('');
-  const [prodDescription, setProdDescription] = useState('');
-  const [prodMaterials, setProdMaterials] = useState('');
-  const [prodCustom, setProdCustom] = useState('');
-  const [prodImageUrl, setProdImageUrl] = useState('');
-  const [prodMediaAssetId, setProdMediaAssetId] = useState('');
-  const [prodPriceLabel, setProdPriceLabel] = useState('Prix sur devis');
-  const [prodShowPrice, setProdShowPrice] = useState(false);
-  const [prodPriceAmount, setProdPriceAmount] = useState('');
-  const [prodCurrency, setProdCurrency] = useState('MGA');
-  const [prodPriceUnit, setProdPriceUnit] = useState('/ unité');
-  const [prodMinOrderQty, setProdMinOrderQty] = useState('');
-  const [prodPublished, setProdPublished] = useState(true);
-  const [prodFeatured, setProdFeatured] = useState(false);
-  const [prodIsDemo, setProdIsDemo] = useState(false);
-  const [prodNeedsVerification, setProdNeedsVerification] = useState(false);
-  const [prodVerificationNote, setProdVerificationNote] = useState('');
-  const [prodSearch, setProdSearch] = useState('');
-  const [prodCatFilter, setProdCatFilter] = useState('all');
+  // Live D1 product stats (synced from /api/admin/data and AdminProductsPanel)
+  const [productStats, setProductStats] = useState<AdminProductsStats | undefined>(undefined);
 
   // Realisation editor state
   const [editingRealId, setEditingRealId] = useState<string | null>(null);
@@ -185,6 +161,15 @@ export function AdminPage({ onPublicDataChanged }: AdminPageProps) {
       const json = (await res.json()) as AdminDataPayload;
       setData(json);
       setSettingsDraft(json.settings);
+      setProductStats(
+        json.productStats || {
+          total: json.products.length,
+          published: json.products.filter((p) => p.published).length,
+          draft: json.products.filter((p) => !p.published).length,
+          needsVerification: json.products.filter((p) => p.needsVerification).length,
+          withoutPhoto: json.products.filter((p) => !p.imageUrl || !p.imageUrl.trim()).length,
+        },
+      );
       const qNotes: Record<string, string> = {};
       for (const q of json.quotes) qNotes[q.id] = q.adminNotes || '';
       setQuoteNotesDraft(qNotes);
@@ -313,119 +298,6 @@ export function AdminPage({ onPublicDataChanged }: AdminPageProps) {
 
   const openMediaPicker = (folder: MediaFolder, onSelect: (asset: MediaAssetItem) => void) => {
     setPickerState({ open: true, folder, onSelect });
-  };
-
-  // ---------- PRODUCT HANDLERS ----------
-  const resetProductForm = () => {
-    setEditingProdId(null);
-    setProdCode('');
-    setProdName('');
-    setProdCategory(data?.categories[0]?.name || 'Bureau et papeterie');
-    setProdSubcategory('');
-    setProdDescription('');
-    setProdMaterials('');
-    setProdCustom('');
-    setProdImageUrl('');
-    setProdMediaAssetId('');
-    setProdPriceLabel('Prix sur devis');
-    setProdShowPrice(false);
-    setProdPriceAmount('');
-    setProdCurrency('MGA');
-    setProdPriceUnit('/ unité');
-    setProdMinOrderQty('');
-    setProdPublished(true);
-    setProdFeatured(false);
-    setProdIsDemo(false);
-    setProdNeedsVerification(false);
-    setProdVerificationNote('');
-  };
-
-  const startEditProduct = (p: ProductItem) => {
-    setEditingProdId(p.id);
-    setProdCode(p.code);
-    setProdName(p.name);
-    setProdCategory(p.category);
-    setProdSubcategory(p.subcategory);
-    setProdDescription(p.description);
-    setProdMaterials(p.materials.join(', '));
-    setProdCustom(p.customizationOptions.join(', '));
-    setProdImageUrl(p.imageUrl);
-    setProdMediaAssetId(p.mediaAssetId || '');
-    setProdPriceLabel(p.priceLabel);
-    setProdShowPrice(Boolean(p.showPrice));
-    setProdPriceAmount(p.priceAmount !== null && p.priceAmount !== undefined ? String(p.priceAmount) : '');
-    setProdCurrency(p.currency || 'MGA');
-    setProdPriceUnit(p.priceUnit || '/ unité');
-    setProdMinOrderQty(p.minOrderQty ? String(p.minOrderQty) : '');
-    setProdPublished(p.published);
-    setProdFeatured(p.featured);
-    setProdIsDemo(p.isDemo);
-    setProdNeedsVerification(p.needsVerification);
-    setProdVerificationNote(p.verificationNote);
-  };
-
-  const handleSaveProduct = async (e: FormEvent) => {
-    e.preventDefault();
-    const payload = {
-      code: prodCode,
-      name: prodName,
-      category: prodCategory,
-      subcategory: prodSubcategory,
-      description: prodDescription,
-      materials: prodMaterials.split(',').map((s) => s.trim()).filter(Boolean),
-      customizationOptions: prodCustom.split(',').map((s) => s.trim()).filter(Boolean),
-      imageUrl: prodImageUrl,
-      mediaAssetId: prodMediaAssetId,
-      priceLabel: prodPriceLabel || 'Prix sur devis',
-      showPrice: prodShowPrice,
-      priceAmount: prodPriceAmount ? Number(prodPriceAmount) : null,
-      currency: prodCurrency,
-      priceUnit: prodPriceUnit,
-      minOrderQty: prodMinOrderQty ? Number(prodMinOrderQty) : null,
-      published: prodPublished,
-      featured: prodFeatured,
-      isDemo: prodIsDemo,
-      needsVerification: prodNeedsVerification,
-      verificationNote: prodVerificationNote,
-    };
-
-    const url = editingProdId ? `/api/admin/products/${editingProdId}` : '/api/admin/products';
-    const method = editingProdId ? 'PUT' : 'POST';
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-    if (!res.ok) {
-      const err = (await res.json()) as { error?: string };
-      notify('err', err.error || "Erreur lors de l'enregistrement du produit.");
-      return;
-    }
-    notify('ok', editingProdId ? 'Article mis à jour.' : 'Article ajouté au catalogue.');
-    resetProductForm();
-    await loadAdminData();
-    onPublicDataChanged();
-  };
-
-  const handleToggleProductField = async (p: ProductItem, field: 'published' | 'featured') => {
-    const res = await fetch(`/api/admin/products/${p.id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ [field]: !p[field] }),
-    });
-    if (res.ok) {
-      await loadAdminData();
-      onPublicDataChanged();
-    }
-  };
-
-  const handleDeleteProduct = async (id: string) => {
-    const res = await fetch(`/api/admin/products/${id}`, { method: 'DELETE' });
-    if (res.ok) {
-      notify('ok', 'Article supprimé.');
-      await loadAdminData();
-      onPublicDataChanged();
-    }
   };
 
   // ---------- REALISATION HANDLERS ----------
@@ -690,20 +562,6 @@ export function AdminPage({ onPublicDataChanged }: AdminPageProps) {
   };
 
   // Filtered lists
-  const filteredProducts = useMemo(() => {
-    if (!data) return [];
-    const q = prodSearch.trim().toLowerCase();
-    return data.products.filter((p) => {
-      const matchesCat = prodCatFilter === 'all' || p.category === prodCatFilter;
-      const matchesQ =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.code.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q);
-      return matchesCat && matchesQ;
-    });
-  }, [data, prodCatFilter, prodSearch]);
-
   const filteredQuotes = useMemo(() => {
     if (!data) return [];
     const q = quoteSearch.trim().toLowerCase();
@@ -889,7 +747,12 @@ export function AdminPage({ onPublicDataChanged }: AdminPageProps) {
 
   const navTabs: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard; visible: boolean }> = [
     { id: 'dashboard', label: 'Tableau de bord', icon: LayoutDashboard, visible: true },
-    { id: 'products', label: `Produits & Prix (${data?.products.length || 0})`, icon: Package, visible: canEditCatalog },
+    {
+      id: 'products',
+      label: `Produits & Prix (${(productStats?.total ?? data?.products.length ?? 0).toLocaleString('fr-FR')})`,
+      icon: Package,
+      visible: canEditCatalog,
+    },
     { id: 'taxonomy', label: 'Catégories & 4 Pôles', icon: Award, visible: canEditCatalog },
     { id: 'media', label: `Médiathèque R2 (${data?.mediaAssets.length || 0})`, icon: FolderOpen, visible: canEditCatalog },
     { id: 'realisations', label: `Réalisations (${data?.realisations.length || 0})`, icon: ImageIcon, visible: canEditCatalog },
@@ -979,10 +842,17 @@ export function AdminPage({ onPublicDataChanged }: AdminPageProps) {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="bg-white rounded-lg border border-[#073D37]/12 p-5">
                 <p className="text-xs font-semibold text-[#073D37]/70">Catalogue Produits</p>
-                <p className="font-display font-bold text-3xl text-[#073D37] mt-1">{data.products.length}</p>
-                <p className="text-xs text-[#172824]/65 mt-1">
-                  {data.products.filter((p) => p.published).length} publié(s) ·{' '}
-                  {data.products.filter((p) => p.needsVerification).length} à vérifier
+                <p className="font-display font-bold text-3xl text-[#073D37] mt-1 tabular-nums">
+                  {(productStats?.total ?? data.products.length).toLocaleString('fr-FR')}
+                </p>
+                <p className="text-xs text-[#172824]/65 mt-1 tabular-nums">
+                  {(productStats?.published ?? data.products.filter((p) => p.published).length).toLocaleString('fr-FR')}{' '}
+                  publié(s) ·{' '}
+                  {(
+                    productStats?.needsVerification ??
+                    data.products.filter((p) => p.needsVerification).length
+                  ).toLocaleString('fr-FR')}{' '}
+                  à vérifier
                 </p>
               </div>
               <div className="bg-white rounded-lg border border-[#073D37]/12 p-5">
@@ -1081,393 +951,17 @@ export function AdminPage({ onPublicDataChanged }: AdminPageProps) {
 
         {/* MODULE 2: PRODUITS & PRIX */}
         {activeTab === 'products' && data && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-5 bg-white rounded-lg border border-[#073D37]/12 p-6 space-y-4 h-fit">
-              <div className="flex items-center justify-between">
-                <h2 className="font-display font-bold text-lg text-[#073D37]">
-                  {editingProdId ? "Modifier l'article" : 'Ajouter un article au catalogue'}
-                </h2>
-                {editingProdId && (
-                  <button
-                    type="button"
-                    onClick={resetProductForm}
-                    className="text-xs text-[#ED6F2C] font-semibold hover:underline cursor-pointer"
-                  >
-                    Annuler
-                  </button>
-                )}
-              </div>
-
-              <form onSubmit={handleSaveProduct} className="space-y-3.5">
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#073D37] mb-1">
-                      Code référence *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={prodCode}
-                      onChange={(e) => setProdCode(e.target.value)}
-                      placeholder="Ex. : 4E-001"
-                      className="w-full px-3 py-2 rounded border border-[#073D37]/20 bg-[#FAF8F5] text-xs font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#073D37] mb-1">
-                      Quantité minimum
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      value={prodMinOrderQty}
-                      onChange={(e) => setProdMinOrderQty(e.target.value)}
-                      placeholder="Optionnel (ex. 25)"
-                      className="w-full px-3 py-2 rounded border border-[#073D37]/20 bg-[#FAF8F5] text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#073D37] mb-1">Nom exact *</label>
-                  <input
-                    type="text"
-                    required
-                    value={prodName}
-                    onChange={(e) => setProdName(e.target.value)}
-                    className="w-full px-3 py-2 rounded border border-[#073D37]/20 bg-[#FAF8F5] text-sm"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-[#073D37] mb-1">
-                      Catégorie *
-                    </label>
-                    <select
-                      value={prodCategory}
-                      onChange={(e) => setProdCategory(e.target.value)}
-                      className="w-full px-3 py-2 rounded border border-[#073D37]/20 bg-[#FAF8F5] text-xs"
-                    >
-                      {data.categories.map((c) => (
-                        <option key={c.id} value={c.name}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#073D37] mb-1">
-                      Sous-catégorie
-                    </label>
-                    <input
-                      type="text"
-                      value={prodSubcategory}
-                      onChange={(e) => setProdSubcategory(e.target.value)}
-                      placeholder="Optionnel"
-                      className="w-full px-3 py-2 rounded border border-[#073D37]/20 bg-[#FAF8F5] text-xs"
-                    />
-                  </div>
-                </div>
-
-                {/* PRICING BLOCK */}
-                <div className="p-3.5 rounded-md bg-[#FAF8F5] border border-[#073D37]/12 space-y-2.5">
-                  <label className="flex items-center gap-2 text-xs font-semibold text-[#073D37] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={prodShowPrice}
-                      onChange={(e) => setProdShowPrice(e.target.checked)}
-                    />
-                    <span>Afficher un tarif indicatif chiffré (sinon « Prix sur devis »)</span>
-                  </label>
-
-                  {prodShowPrice ? (
-                    <div className="grid grid-cols-3 gap-2">
-                      <input
-                        type="number"
-                        step="any"
-                        value={prodPriceAmount}
-                        onChange={(e) => setProdPriceAmount(e.target.value)}
-                        placeholder="Montant"
-                        className="px-2.5 py-1.5 rounded border border-[#073D37]/20 bg-white text-xs"
-                      />
-                      <select
-                        value={prodCurrency}
-                        onChange={(e) => setProdCurrency(e.target.value)}
-                        className="px-2 py-1.5 rounded border border-[#073D37]/20 bg-white text-xs"
-                      >
-                        <option value="MGA">MGA (Ar)</option>
-                        <option value="EUR">EUR (€)</option>
-                        <option value="USD">USD ($)</option>
-                      </select>
-                      <input
-                        type="text"
-                        value={prodPriceUnit}
-                        onChange={(e) => setProdPriceUnit(e.target.value)}
-                        placeholder="/ unité"
-                        className="px-2.5 py-1.5 rounded border border-[#073D37]/20 bg-white text-xs"
-                      />
-                    </div>
-                  ) : (
-                    <input
-                      type="text"
-                      value={prodPriceLabel}
-                      onChange={(e) => setProdPriceLabel(e.target.value)}
-                      placeholder="Prix sur devis"
-                      className="w-full px-2.5 py-1.5 rounded border border-[#073D37]/20 bg-white text-xs"
-                    />
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#073D37] mb-1">Description</label>
-                  <textarea
-                    rows={3}
-                    value={prodDescription}
-                    onChange={(e) => setProdDescription(e.target.value)}
-                    className="w-full px-3 py-2 rounded border border-[#073D37]/20 bg-[#FAF8F5] text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#073D37] mb-1">
-                    Matériaux (virgules)
-                  </label>
-                  <input
-                    type="text"
-                    value={prodMaterials}
-                    onChange={(e) => setProdMaterials(e.target.value)}
-                    placeholder="Ex. : Bois, Inox, Acrylique"
-                    className="w-full px-3 py-2 rounded border border-[#073D37]/20 bg-[#FAF8F5] text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#073D37] mb-1">
-                    Options de personnalisation (virgules)
-                  </label>
-                  <input
-                    type="text"
-                    value={prodCustom}
-                    onChange={(e) => setProdCustom(e.target.value)}
-                    placeholder="Ex. : Gravure laser, UV-DTF, Sublimation"
-                    className="w-full px-3 py-2 rounded border border-[#073D37]/20 bg-[#FAF8F5] text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-[#073D37] mb-1">
-                    Photographie du produit
-                  </label>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="text"
-                      value={prodImageUrl}
-                      onChange={(e) => setProdImageUrl(e.target.value)}
-                      placeholder="Médiathèque R2 ou URL..."
-                      className="flex-1 min-w-[140px] px-3 py-2 rounded border border-[#073D37]/20 bg-[#FAF8F5] text-xs"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        openMediaPicker('products', (asset) => {
-                          setProdImageUrl(asset.publicUrl);
-                          setProdMediaAssetId(asset.id);
-                        })
-                      }
-                      className="px-2.5 py-2 rounded border border-[#073D37]/25 text-xs font-semibold text-[#073D37] hover:bg-[#FAF8F5] cursor-pointer"
-                    >
-                      Médiathèque
-                    </button>
-                    <label className="px-3 py-2 rounded bg-[#073D37] text-white text-xs font-semibold cursor-pointer hover:bg-[#042824]">
-                      Importer
-                      <input
-                        type="file"
-                        accept=".jpg,.jpeg,.png,.webp"
-                        className="sr-only"
-                        onChange={async (e) => {
-                          const f = e.target.files?.[0];
-                          if (f) {
-                            const asset = await uploadSingleMedia(f, 'products');
-                            if (asset) {
-                              setProdImageUrl(asset.publicUrl);
-                              setProdMediaAssetId(asset.id);
-                            }
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  <label className="flex items-center gap-2 text-xs cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={prodPublished}
-                      onChange={(e) => setProdPublished(e.target.checked)}
-                    />
-                    <span>Publié</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-xs cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={prodFeatured}
-                      onChange={(e) => setProdFeatured(e.target.checked)}
-                    />
-                    <span>En vedette (Accueil)</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-xs cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={prodIsDemo}
-                      onChange={(e) => setProdIsDemo(e.target.checked)}
-                    />
-                    <span>Article de démonstration</span>
-                  </label>
-                  <label className="flex items-center gap-2 text-xs cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={prodNeedsVerification}
-                      onChange={(e) => setProdNeedsVerification(e.target.checked)}
-                    />
-                    <span>À vérifier</span>
-                  </label>
-                </div>
-
-                {prodNeedsVerification && (
-                  <input
-                    type="text"
-                    value={prodVerificationNote}
-                    onChange={(e) => setProdVerificationNote(e.target.value)}
-                    placeholder="Note de vérification..."
-                    className="w-full px-3 py-2 rounded border border-amber-300 bg-amber-50 text-xs"
-                  />
-                )}
-
-                <button
-                  type="submit"
-                  className="w-full py-2.5 rounded-md bg-[#ED6F2C] text-white text-sm font-semibold hover:bg-[#d85f1f] cursor-pointer"
-                >
-                  {editingProdId ? 'Enregistrer les modifications' : "Ajouter l'article"}
-                </button>
-              </form>
-            </div>
-
-            <div className="lg:col-span-7 bg-white rounded-lg border border-[#073D37]/12 p-6 space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-display font-bold text-lg text-[#073D37]">
-                  Catalogue ({filteredProducts.length})
-                </h2>
-                <div className="flex flex-wrap gap-2">
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-[#073D37]/50 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={prodSearch}
-                      onChange={(e) => setProdSearch(e.target.value)}
-                      placeholder="Code ou nom..."
-                      className="pl-8 pr-3 py-1.5 rounded border border-[#073D37]/20 bg-[#FAF8F5] text-xs w-44"
-                    />
-                  </div>
-                  <select
-                    value={prodCatFilter}
-                    onChange={(e) => setProdCatFilter(e.target.value)}
-                    className="px-2.5 py-1.5 rounded border border-[#073D37]/20 bg-[#FAF8F5] text-xs"
-                  >
-                    <option value="all">Toutes catégories</option>
-                    {data.categories.map((c) => (
-                      <option key={c.id} value={c.name}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              {filteredProducts.length === 0 ? (
-                <div className="py-12 text-center text-sm text-[#172824]/70">
-                  Aucun article correspondant. Utilisez le formulaire à gauche ou l&apos;onglet Médiathèque / PDF 2027.
-                </div>
-              ) : (
-                <div className="divide-y divide-[#073D37]/10">
-                  {filteredProducts.map((p) => (
-                    <div key={p.id} className="py-3.5 flex items-start justify-between gap-4">
-                      <div className="flex items-start gap-3 min-w-0">
-                        {p.imageUrl ? (
-                          <img
-                            src={p.imageUrl}
-                            alt={p.name}
-                            className="w-14 h-14 rounded object-cover border border-[#073D37]/10 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-14 h-14 rounded bg-[#FAF8F5] border border-[#073D37]/10 flex items-center justify-center text-[10px] text-[#073D37]/50 shrink-0">
-                            Sans img
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono text-xs text-[#073D37]/70">{p.code}</span>
-                            <span className="font-display font-bold text-sm text-[#073D37]">{p.name}</span>
-                            <span className="px-2 py-0.5 rounded bg-[#FAF8F5] border border-[#073D37]/15 text-[11px] font-semibold text-[#073D37]">
-                              {p.priceLabel}
-                            </span>
-                            {p.needsVerification && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-semibold">
-                                <AlertTriangle className="w-3 h-3" /> À vérifier
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs text-[#172824]/70 mt-0.5">
-                            {p.category} {p.subcategory ? `· ${p.subcategory}` : ''}
-                            {p.minOrderQty ? ` · Min ${p.minOrderQty} pcs` : ''}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleProductField(p, 'featured')}
-                          className={`p-1.5 rounded cursor-pointer ${
-                            p.featured ? 'text-[#ED6F2C] bg-[#ED6F2C]/10' : 'text-[#073D37]/40 hover:bg-[#FAF8F5]'
-                          }`}
-                          title="Mettre en vedette"
-                        >
-                          <Star className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleToggleProductField(p, 'published')}
-                          className={`p-1.5 rounded cursor-pointer ${
-                            p.published ? 'text-emerald-700 bg-emerald-50' : 'text-[#073D37]/40 hover:bg-[#FAF8F5]'
-                          }`}
-                          title={p.published ? 'Publié' : 'Masqué'}
-                        >
-                          {p.published ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => startEditProduct(p)}
-                          className="px-2.5 py-1 rounded border border-[#073D37]/20 text-xs font-medium text-[#073D37] hover:bg-[#FAF8F5] cursor-pointer"
-                        >
-                          Éditer
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteProduct(p.id)}
-                          className="p-1.5 rounded text-red-700 hover:bg-red-50 cursor-pointer"
-                          aria-label={`Supprimer ${p.name}`}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
+          <AdminProductsPanel
+            categories={data.categories}
+            poles={data.poles}
+            initialStats={productStats}
+            fileStorageAvailable={data.systemInfo.fileStorageAvailable ?? true}
+            onOpenMediaPicker={openMediaPicker}
+            onUploadSingle={uploadSingleMedia}
+            onNotify={notify}
+            onStatsSync={setProductStats}
+            onPublicDataChanged={onPublicDataChanged}
+          />
         )}
 
         {/* MODULE 3: CATEGORIES & 4 POLES */}
